@@ -1,0 +1,30 @@
+---
+- name: Read and verify the claimed NICo Machine
+  no_log: true
+  vars:
+    nico_claimed_machine_id: "{{ bare_metal_instance.spec.externalHostID }}"
+    nico_claimed_machine_matches: >-
+      {{ nico_machines.json | selectattr('id', 'equalto', nico_claimed_machine_id) | list }}
+    nico_claimed_machine: "{{ nico_claimed_machine_matches | first | default({}) }}"
+  block:
+    # Tenant admins can read Machines before Instance creation through the list endpoint.
+    - name: Read the Machine claim
+      ansible.builtin.uri:
+        url: "{{ nico_api_root }}/machine?{{ {'id': nico_claimed_machine_id} | urlencode }}"
+        headers: "{{ nico_headers }}"
+        follow_redirects: none
+        validate_certs: true
+        use_netrc: false
+        timeout: "{{ nico_request_timeout }}"
+      register: nico_machines
+
+    - name: Verify the claimed Machine
+      ansible.builtin.assert:
+        that:
+          - nico_claimed_machine_matches | length == 1
+          - (nico_claimed_machine.labels | default({}, true)).get('osac.openshift.io/bmi-uid') == bare_metal_instance.metadata.uid
+          - nico_claimed_machine.siteId | default('', true) | length > 0
+
+    - name: Return the verified Machine
+      ansible.builtin.set_fact:
+        nico_machine: "{{ nico_claimed_machine }}"

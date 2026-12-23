@@ -231,6 +231,25 @@ def test_reuses_the_definition_at_the_claimed_site(tmp_path, nico):
     assert nico.writes == []
 
 
+@pytest.mark.parametrize("overrides", [
+    {},
+    {"ipxeTemplateParameters": [{"name": "image_sha", "value": "0" * 64}]},
+    {"siteAssociations": [site_association(OTHER_SITE, "Synced")]},
+])
+def test_rechecks_the_definition_after_a_name_conflict(tmp_path, nico, overrides):
+    existing = definition(expected_payload(), **overrides)
+    nico.concurrent_definition = existing
+
+    result, os_id = run_preparation(tmp_path / "job", nico)
+
+    if overrides:
+        assert_failed(result, os_id, "Verify the Operating System definition")
+    else:
+        assert result.returncode == 0, result.stdout
+        assert os_id == existing["id"]
+    assert nico.writes == [("POST", OS_PATH, {}, expected_payload())]
+
+
 @pytest.mark.parametrize("outcome", ["after", "before"])
 def test_create_failure_stops_preparation_and_a_later_job_can_reuse_a_definition(tmp_path, nico, outcome):
     nico.fail_create = outcome

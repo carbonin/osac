@@ -18,7 +18,7 @@
             'siteId': nico_os_site_id,
             'orderBy': 'NAME_ASC'
           } | urlencode }}
-        nico_list_headers: "{{ nico_os_headers }}"
+        nico_list_headers: "{{ nico_headers }}"
         nico_list_timeout: 10
 
     - name: Read the selected Operating System's site association

@@ -77,6 +77,7 @@ class FakeNico:
         self.poll_associations = []
         self.poll_failures = {}
         self.fail_create = None
+        self.concurrent_definition = None
 
     @property
     def writes(self):
@@ -128,6 +129,9 @@ class FakeNico:
         if method == "POST" and path == f"{API_PATH}/operating-system":
             if self.fail_create == "before":
                 return 500, {"message": self.error_detail}
+            if self.concurrent_definition is not None:
+                self.definitions.append(self.concurrent_definition)
+                self.concurrent_definition = None
             if any(item["name"] == body["name"] and item["tenantId"] == TENANT for item in self.definitions):
                 return 409, {"message": self.error_detail}
             result = definition(body)
