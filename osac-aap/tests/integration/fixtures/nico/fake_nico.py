@@ -128,15 +128,19 @@ class FakeNico:
         self.instance_create_outcome = None
         self.instance_statuses = []
         self.instance_lock = threading.Lock()
+        self.withhold_instance_association = False
         self.concurrent_creates = None
         self.before_os_create = None
         self.before_instance_create = None
         self.machine_recovery_failures = []
+        self.fail_machine_read_after_os_preparation = False
         self.token_lifetimes = []
         self.token_expires_at = None
 
     def add_instance(self, allocation):
         self.instances[allocation["id"]] = allocation
+        if self.withhold_instance_association:
+            return
         for machine in self.machines:
             if machine["id"] == allocation["machineId"]:
                 machine["instanceId"] = allocation["id"]
@@ -167,6 +171,9 @@ class FakeNico:
         if self.token_expires_at is not None and time.monotonic() >= self.token_expires_at:
             return 401, {"message": self.error_detail}
         if method == "GET" and path == f"{API_PATH}/machine":
+            if self.definitions and self.fail_machine_read_after_os_preparation:
+                self.fail_machine_read_after_os_preparation = False
+                return 503, {"message": self.error_detail}
             if self.instances and self.machine_recovery_failures:
                 return self.machine_recovery_failures.pop(0), {"message": self.error_detail}
             return 200, self.machines
