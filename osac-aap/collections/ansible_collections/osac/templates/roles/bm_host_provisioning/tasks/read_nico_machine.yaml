@@ -15,10 +15,15 @@
         follow_redirects: none
         validate_certs: true
         use_netrc: false
-        timeout: "{{ nico_request_timeout }}"
+        timeout: "{{ nico_machine_read_timeout | default(nico_request_timeout) }}"
       register: nico_machines
+      failed_when: >-
+        nico_machines.status | default(-1) != 200 and
+        (not (nico_allow_transient_machine_read | default(false)) or
+         nico_machines.status | default(-1) not in nico_transient_http_statuses)
 
     - name: Verify the claimed Machine
+      when: nico_machines.status == 200
       ansible.builtin.assert:
         that:
           - nico_claimed_machine_matches | length == 1
@@ -26,5 +31,6 @@
           - nico_claimed_machine.siteId | default('', true) | length > 0
 
     - name: Return the verified Machine
+      when: nico_machines.status == 200
       ansible.builtin.set_fact:
         nico_machine: "{{ nico_claimed_machine }}"

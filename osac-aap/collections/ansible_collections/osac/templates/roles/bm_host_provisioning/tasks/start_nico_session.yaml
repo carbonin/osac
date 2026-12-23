@@ -27,7 +27,7 @@
         follow_redirects: none
         validate_certs: true
         use_netrc: false
-        timeout: 10
+        timeout: "{{ nico_token_request_timeout | default(10) }}"
         body_format: form-urlencoded
         body:
           grant_type: client_credentials
@@ -40,3 +40,9 @@
         that:
           - nico_token_response.status | default(0) == 200
           - nico_token_response.json.access_token | default('', true) | length > 0
+
+    - name: Record when to renew the NICo access token
+      vars:
+        nico_token_lifetime: "{{ nico_token_response.json.expires_in | default(300, true) | int(default=300) }}"
+      ansible.builtin.set_fact:
+        nico_token_renew_at: "{{ now(utc=true).timestamp() + nico_token_lifetime - ([30, nico_token_lifetime // 2] | min) }}"

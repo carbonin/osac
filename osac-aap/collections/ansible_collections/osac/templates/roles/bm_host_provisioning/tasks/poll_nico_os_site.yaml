@@ -9,6 +9,10 @@
         - nico_os_poll_attempt > 0
         - nico_os_sync_delay | int > 0
 
+    - name: Renew the NICo credentials before reading site sync
+      ansible.builtin.include_tasks: start_nico_session.yaml
+      when: now(utc=true).timestamp() >= nico_token_renew_at
+
     - name: List Operating Systems at the Machine's site
       ansible.builtin.include_tasks: read_nico_list.yaml
       vars:
